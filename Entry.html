@@ -8,7 +8,7 @@
   <script src="https://unpkg.com/html5-qrcode"></script>
 </head>
 <body class="bg-light text-center p-3">
-  <h3 class="my-3 fw-bold">🚪 入場ゲート</h3>
+  <h3 class="my-3 fw-bold">入場ゲート</h3>
   <div id="reader" class="mx-auto shadow rounded" style="width:100%; max-width:400px; background:#000;"></div>
 
   <div id="result-area" style="display:none;" class="card shadow mt-3 p-4">
@@ -22,7 +22,7 @@
     <div id="display-status" class="alert mt-2"></div>
     
     <div id="action-btn-area" style="display:none;">
-      <button class="btn btn-primary btn-lg w-100 p-4 fw-bold fs-3" id="entry-btn" onclick="executeEntry()">入場処理確定</button>
+      <button class="btn btn-primary btn-lg w-100 p-4 fw-bold fs-3" id="entry-btn" onclick="executeEntry()">入場処理</button>
     </div>
     <button class="btn btn-secondary mt-3 w-100" onclick="resetScanner()">次をスキャン</button>
   </div>
@@ -81,7 +81,7 @@
           btnArea.style.display = "block";
         } else {
           let reason = "入場不可";
-          if (data.status === "未払い") reason = "未決済 (レジへ誘導してください)";
+          if (data.status === "未払い") reason = "未決済";
           else if (data.status === "入場済み") reason = "既に使用済みのチケット";
           else if (data.timeStatus === "BEFORE") reason = "予約時間前です";
           else if (data.timeStatus === "AFTER") reason = "予約時間が過ぎています";
@@ -111,7 +111,7 @@
     function resetScanner() {
       document.getElementById('result-area').style.display = "none";
       document.getElementById('entry-btn').disabled = false;
-      document.getElementById('entry-btn').innerText = "入場処理確定";
+      document.getElementById('entry-btn').innerText = "入場処理";
       startScanner();
     }
 
