@@ -24,6 +24,11 @@
     <div id="action-btn-area" style="display:none;">
       <button class="btn btn-primary btn-lg w-100 p-4 fw-bold fs-3" id="entry-btn" onclick="executeEntry()">入場処理</button>
     </div>
+
+    <div id="force-btn-area" style="display:none;">
+      <button class="btn btn-warning btn-lg w-100 p-4 fw-bold fs-3" id="force-entry-btn" onclick="executeForceEntry()">⚠️ 強制入場処理</button>
+    </div>
+
     <button class="btn btn-secondary mt-3 w-100" onclick="resetScanner()">次をスキャン</button>
   </div>
 
@@ -71,14 +76,16 @@
         }
         document.getElementById('display-count').innerText = finalCount;
 
-        // 3. 入場可否の判定判定
+        // 3. 入場可否の判定
         const s = document.getElementById('display-status');
         const btnArea = document.getElementById('action-btn-area');
+        const forceBtnArea = document.getElementById('force-btn-area'); // ★追加
 
         if (data.status === "支払い済み" && data.timeStatus === "OK") {
           s.innerText = "⭕ 入場許可"; 
           s.className = "alert alert-success fs-4 fw-bold py-3";
           btnArea.style.display = "block";
+          forceBtnArea.style.display = "none"; // ★OK時は強制ボタンを隠す
         } else {
           let reason = "入場不可";
           if (data.status === "未払い") reason = "未決済";
@@ -89,6 +96,7 @@
           s.innerText = "❌ " + reason; 
           s.className = "alert alert-danger fs-4 fw-bold py-3";
           btnArea.style.display = "none";
+          forceBtnArea.style.display = "block"; // ★NG時は「強制入場ボタン」を表示
         }
         document.getElementById('result-area').style.display = "block";
       } catch (e) {
@@ -97,6 +105,7 @@
       }
     }
 
+    // 通常の入場処理
     async function executeEntry() {
       const btn = document.getElementById('entry-btn');
       btn.disabled = true; btn.innerText = "送信中...";
@@ -108,10 +117,33 @@
       } catch (e) { alert("エラーが発生しました"); resetScanner(); }
     }
 
+    // 【追加】強制入場処理（確認ダイアログ付き）
+    async function executeForceEntry() {
+      const isConfirmed = confirm("【確認】時間外または入場不可のデータです。強制的に入場処理を行ってもよろしいですか？");
+      if (!isConfirmed) return;
+
+      const btn = document.getElementById('force-entry-btn');
+      btn.disabled = true; btn.innerText = "強制送信中...";
+      try {
+        // 通常と同じ entry アクションを呼び出します（GAS側へ強制フラグ &force=true も念のため付与）
+        const res = await fetch(`${GAS_URL}?action=entry&id=${currentId}&force=true`);
+        const text = await res.text();
+        alert(JSON.parse(text).message);
+        resetScanner();
+      } catch (e) { alert("エラーが発生しました"); resetScanner(); }
+    }
+
     function resetScanner() {
       document.getElementById('result-area').style.display = "none";
+      
+      // 通常ボタンのリセット
       document.getElementById('entry-btn').disabled = false;
       document.getElementById('entry-btn').innerText = "入場処理";
+      
+      // 【追加】強制ボタンのリセット
+      document.getElementById('force-entry-btn').disabled = false;
+      document.getElementById('force-entry-btn').innerText = "⚠️ 強制入場処理";
+      
       startScanner();
     }
 
