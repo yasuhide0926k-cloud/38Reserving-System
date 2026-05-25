@@ -12,7 +12,7 @@
   <div id="reader" class="mx-auto shadow rounded" style="width:100%; max-width:400px; background:#000;"></div>
 
   <div id="result-area" style="display:none;" class="card shadow mt-3 p-4">
-    <h2 id="display-ticket-type" class="fw-bold text-primary"></h2>
+    <h2 id="display-ticket-type" class="fw-bold"></h2>
     
     <div class="my-3 p-3 border border-danger rounded bg-white">
       <span class="fs-5 text-muted">合計人数</span><br>
@@ -58,11 +58,14 @@
 
         const data = result.data;
         
-        // 1. 券種の表示切替
+        // 【改良】券種（type）による表示の3分岐
         const typeEl = document.getElementById('display-ticket-type');
-        if (data.hrno === "予約者") {
+        if (data.type === "予約あり") {
           typeEl.innerText = "🎫 事前予約枠 (" + (data.time || "") + ")";
           typeEl.className = "fw-bold text-primary";
+        } else if (data.type === "紙発券") {
+          typeEl.innerText = "📄 当日券 (紙発券)";
+          typeEl.className = "fw-bold text-warning bg-dark rounded py-1"; // 目立つように黄色＋黒背景
         } else {
           typeEl.innerText = "👥 当日一般枠";
           typeEl.className = "fw-bold text-success";
@@ -79,16 +82,16 @@
         // 3. 入場可否の判定
         const s = document.getElementById('display-status');
         const btnArea = document.getElementById('action-btn-area');
-        const forceBtnArea = document.getElementById('force-btn-area'); // ★追加
+        const forceBtnArea = document.getElementById('force-btn-area');
 
         if (data.status === "支払い済み" && data.timeStatus === "OK") {
           s.innerText = "⭕ 入場許可"; 
           s.className = "alert alert-success fs-4 fw-bold py-3";
           btnArea.style.display = "block";
-          forceBtnArea.style.display = "none"; // ★OK時は強制ボタンを隠す
+          forceBtnArea.style.display = "none";
         } else {
           let reason = "入場不可";
-          if (data.status === "未払い") reason = "未決済";
+          if (data.status === "未払い") reason = "未決済 (会計へ誘導してください)";
           else if (data.status === "入場済み") reason = "既に使用済みのチケット";
           else if (data.timeStatus === "BEFORE") reason = "予約時間前です";
           else if (data.timeStatus === "AFTER") reason = "予約時間が過ぎています";
@@ -96,7 +99,7 @@
           s.innerText = "❌ " + reason; 
           s.className = "alert alert-danger fs-4 fw-bold py-3";
           btnArea.style.display = "none";
-          forceBtnArea.style.display = "block"; // ★NG時は「強制入場ボタン」を表示
+          forceBtnArea.style.display = "block"; // 未払い・時間外は強制ボタンを表示
         }
         document.getElementById('result-area').style.display = "block";
       } catch (e) {
@@ -117,15 +120,14 @@
       } catch (e) { alert("エラーが発生しました"); resetScanner(); }
     }
 
-    // 【追加】強制入場処理（確認ダイアログ付き）
+    // 強制入場処理
     async function executeForceEntry() {
-      const isConfirmed = confirm("【確認】時間外または入場不可のデータです。強制的に入場処理を行ってもよろしいですか？");
+      const isConfirmed = confirm("【確認】未決済、または時間外のデータです。強制的に入場処理を行ってもよろしいですか？");
       if (!isConfirmed) return;
 
       const btn = document.getElementById('force-entry-btn');
       btn.disabled = true; btn.innerText = "強制送信中...";
       try {
-        // 通常と同じ entry アクションを呼び出します（GAS側へ強制フラグ &force=true も念のため付与）
         const res = await fetch(`${GAS_URL}?action=entry&id=${currentId}&force=true`);
         const text = await res.text();
         alert(JSON.parse(text).message);
@@ -136,11 +138,9 @@
     function resetScanner() {
       document.getElementById('result-area').style.display = "none";
       
-      // 通常ボタンのリセット
       document.getElementById('entry-btn').disabled = false;
       document.getElementById('entry-btn').innerText = "入場処理";
       
-      // 【追加】強制ボタンのリセット
       document.getElementById('force-entry-btn').disabled = false;
       document.getElementById('force-entry-btn').innerText = "⚠️ 強制入場処理";
       
