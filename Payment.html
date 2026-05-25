@@ -15,27 +15,33 @@
   </style>
 </head>
 <body>
-  <h3 class="mb-3">レジ画面</h3>
+  <h3 class="mb-3 fw-bold">🛒 レジ決済画面</h3>
   
   <div id="scanner-section">
     <div id="reader"></div>
-    <p class="mt-3 text-muted">予約メールのQRをスキャンしてください</p>
+    <p class="mt-3 text-muted">予約メールまたは紙チケットのQRをスキャンしてください</p>
   </div>
 
   <div id="result-area" style="display:none;" class="card shadow p-4">
-    <h2 id="display-hrno" class="fw-bold text-primary"></h2>
+    <h2 id="display-ticket-type" class="fw-bold"></h2>
+    
+    <div class="my-3 p-3 border border-warning rounded bg-white">
+      <span class="fs-5 text-muted">お会計人数</span><br>
+      <span id="display-count" class="display-3 fw-bold text-danger">読込中</span><span class="fs-2 text-danger"> 名</span>
+    </div>
+
     <div id="display-status" class="status-badge"></div>
     
     <div id="action-btn-area" style="display:none;">
-      <p class="text-danger fw-bold">料金を領収しましたか？</p>
-      <button class="btn btn-success btn-lg w-100 p-4 mb-3 fw-bold shadow" id="pay-btn" onclick="executePay()">料金受け取り</button>
+      <p class="text-danger fw-bold fs-5">⚠️ 料金を領収しましたか？</p>
+      <button class="btn btn-success btn-lg w-100 p-4 mb-3 fw-bold shadow fs-3" id="pay-btn" onclick="executePay()">料金受け取り</button>
     </div>
     
     <button class="btn btn-outline-secondary w-100" onclick="resetScanner()">次の人をスキャン</button>
   </div>
 
   <script>
-    // ★重要：ご自身のGASウェブアプリURLに書き換えてください★
+    // GASのウェブアプリURL（ご自身のURLに必要に応じて差し替えてください）
     const GAS_URL = "https://script.google.com/macros/s/AKfycbyIaFnigkHG9mxCEEIYIcdbGA1Z_kMF_4KPpk1zAPZp2qZx12yeqEQxa82ORh3HGXYw/exec";
     
     let html5QrCode;
@@ -64,10 +70,9 @@
     // チケット情報を確認
     async function fetchInfo(id) {
       try {
-        // Androidエラー回避のためシンプルなFetch
         const res = await fetch(`${GAS_URL}?action=check&id=${id}&t=${new Date().getTime()}`);
-        const text = await res.text(); // 一旦テキストで受ける
-        const result = JSON.parse(text); // JSONに変換
+        const text = await res.text(); 
+        const result = JSON.parse(text); 
 
         if (!result.success) {
           alert("エラー: " + result.message);
@@ -75,8 +80,29 @@
         }
 
         const data = result.data;
-        document.getElementById('display-hrno').innerText = "HR: " + data.hrno;
         
+        // 1. 【改良】券種の表示切替（GAS側の新データ形式を完全キャッチ）
+        const typeEl = document.getElementById('display-ticket-type');
+        if (data.type === "予約あり") {
+          typeEl.innerText = "🎫 事前予約枠 (" + (data.time || "") + ")";
+          typeEl.className = "fw-bold text-primary";
+        } else if (data.type === "紙発券") {
+          typeEl.innerText = "📄 当日券 (紙発券)";
+          typeEl.className = "fw-bold text-warning bg-dark rounded py-2 my-2"; // 紙発券専用の目立つ黒黄色スタイル
+        } else {
+          typeEl.innerText = "👥 当日一般枠";
+          typeEl.className = "fw-bold text-success";
+        }
+        
+        // 2. 【新設】人数チェック（何人分をレジで請求すればいいか可視化）
+        let finalCount = "1";
+        if (data && data.count !== undefined && data.count !== null) {
+          finalCount = String(data.count).trim();
+          if (finalCount === "" || finalCount === "0") finalCount = "1";
+        }
+        document.getElementById('display-count').innerText = finalCount;
+
+        // 3. 決済ステータスの判定
         const s = document.getElementById('display-status');
         const btnArea = document.getElementById('action-btn-area');
 
@@ -128,7 +154,6 @@
       startScanner();
     }
 
-    // ページ読み込み時にスキャナー開始
     window.onload = startScanner;
   </script>
 </body>
