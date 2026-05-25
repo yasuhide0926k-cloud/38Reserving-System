@@ -70,6 +70,7 @@
     // チケット情報を確認
     async function fetchInfo(id) {
       try {
+        alert("カメラが読み取った生データ: [" + id + "]");
         const res = await fetch(`${GAS_URL}?action=check&id=${id}&t=${new Date().getTime()}`);
         const text = await res.text(); 
         const result = JSON.parse(text); 
