@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>入場ゲート専用システム</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+  <script src="https://unpkg.com/html5-qrcode"></script>
+  <style>
+    body { background-color: #f8f9fa; max-width: 600px; margin: 0 auto; padding: 15px; }
+    #reader { width: 100%; background: #000; border-radius: 8px; overflow: hidden; }
+    .result-box { min-height: 120px; border: 2px solid #dee2e6; border-radius: 8px; background: #fff; padding: 15px; display: flex; flex-direction: column; justify-content: center; align-items: center;}
+    .btn-count { font-size: 1.8rem; font-weight: bold; padding: 15px 0; border-width: 3px; }
+    .btn-check:checked + .btn-outline-primary { background-color: #0d6efd; color: white; border-color: #0d6efd; }
+  </style>
+</head>
+<body>
+
+  <h2 class="text-center my-3 text-primary fw-bold">🚪 入場ゲート</h2>
+
+  <div class="card shadow-sm p-3 mb-3 bg-white">
+    <div class="alert alert-warning text-center fw-bold mb-2">① 先に入場人数を選択してください</div>
+    <div class="d-flex justify-content-between gap-2">
+      <input type="radio" class="btn-check" name="entryCount" id="count1" value="1" checked>
+      <label class="btn btn-outline-primary btn-count w-50" for="count1">1人</label>
+
+      <input type="radio" class="btn-check" name="entryCount" id="count2" value="2">
+      <label class="btn btn-outline-primary btn-count w-50" for="count2">2人</label>
+    </div>
+  </div>
+
+  <div class="card shadow-sm p-2 mb-3 bg-white">
+    <div class="alert alert-info text-center fw-bold mb-2 py-2">② QRコードをかざしてください</div>
+    <div id="reader"></div>
+  </div>
+
+  <div id="resultArea" class="result-box shadow-sm text-center">
+    <div class="text-muted fs-5 fw-bold">待機中...</div>
+  </div>
+
+  <script>
+    // 🚨 取得したGASのデプロイURLをここに貼り付けてください
+    const GAS_URL = "https://script.google.com/macros/s/XXXXX/exec"; 
+
+    let html5QrcodeScanner;
+    let isProcessing = false;
+    let lastScannedId = "";
+
+    // --- 音声を自動生成する関数 ---
+    function playSound(type) {
+      const ctx = new (window.AudioContext || window.webkitAudioContext)();
+      
+      if (type === 'success_1') { 
+        // 1人の場合：高い「ピコン！」（1音）
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.connect(gain); gain.connect(ctx.destination);
+        osc.frequency.setValueAtTime(880, ctx.currentTime); // ラの音
+        gain.gain.setValueAtTime(0.1, ctx.currentTime);
+        osc.start();
+        gain.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + 0.3);
+        osc.stop(ctx.currentTime + 0.3);
+
+      } else if (type === 'success_2') { 
+        // 2人の場合：「ピロリン！」（2音の和音風）
+        const osc1 = ctx.createOscillator();
+        const osc2 = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc1.connect(gain); osc2.connect(gain); gain.connect(ctx.destination);
+        
+        osc1.frequency.setValueAtTime(880, ctx.currentTime);  // 1音目
+        osc2.frequency.setValueAtTime(1046, ctx.currentTime + 0.1); // 2音目(少し遅れて高いド)
+        
+        gain.gain.setValueAtTime(0.1, ctx.currentTime);
+        osc1.start(ctx.currentTime);
+        osc2.start(ctx.currentTime + 0.1);
+        gain.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + 0.4);
+        osc1.stop(ctx.currentTime + 0.4);
+        osc2.stop(ctx.currentTime + 0.4);
+
+      } else if (type === 'error') { 
+        // エラー：「ブブー」（低い警告音）
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'square';
+        osc.connect(gain); gain.connect(ctx.destination);
+        osc.frequency.setValueAtTime(150, ctx.currentTime);
+        gain.gain.setValueAtTime(0.1, ctx.currentTime);
+        osc.start();
+        gain.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + 0.5);
+        osc.stop(ctx.currentTime + 0.5);
+      }
+    }
+
+    // --- QRコードを読み取った時の処理 ---
+    async function onScanSuccess(decodedText) {
+      const id = decodedText.trim().toUpperCase();
+      
+      // 処理中、または直前と同じQRコードを連続でかざした場合は無視する（二重読み込み防止）
+      if (isProcessing || id === lastScannedId) return;
+      
+      isProcessing = true;
+      lastScannedId = id;
+
+      // 選択されている人数を取得
+      const selectedCount = document.querySelector('input[name="entryCount"]:checked').value;
+      
+      const resultArea = document.getElementById('resultArea');
+      resultArea.innerHTML = `<div class="spinner-border text-primary"></div><div class="mt-2 fw-bold text-primary">通信中...</div>`;
+
+      try {
+        const res = await fetch(`${GAS_URL}?action=entry&id=${id}&count=${selectedCount}`);
+        const resData = await res.json();
+        
+        if (resData.success) {
+          // 入場成功：人数に合わせて音を鳴らす
+          if (selectedCount === "1") {
+            playSound('success_1');
+          } else {
+            playSound('success_2');
+          }
+
+          resultArea.innerHTML = `
+            <h2 class="text-success fw-bold mb-0">🟢 入場OK</h2>
+            <div class="fs-4 mt-2 fw-bold text-dark">${selectedCount} 名様、ご案内！</div>
+          `;
+          resultArea.style.borderColor = "#198754";
+          resultArea.style.backgroundColor = "#d1e7dd";
+
+        } else {
+          // エラー：使い回しや無効なQR
+          playSound('error');
+          resultArea.innerHTML = `<h4 class="text-danger fw-bold mb-0">❌ エラー</h4><div class="mt-2 fw-bold">${resData.message}</div>`;
+          resultArea.style.borderColor = "#dc3545";
+          resultArea.style.backgroundColor = "#f8d7da";
+        }
+      } catch (e) {
+        playSound('error');
+        resultArea.innerHTML = `<div class="text-danger fw-bold">❌ 通信エラーが発生しました</div>`;
+      } finally {
+        // 処理完了後、2秒経ったら次の読み込みを許可する
+        setTimeout(() => {
+          isProcessing = false;
+          // 4秒後に「直前に読んだID」の記憶を消す（同じ人を再検証したい場合のため）
+          setTimeout(() => { lastScannedId = ""; }, 2000);
+        }, 2000);
+      }
+    }
+
+    // --- カメラの起動 ---
+    function startCamera() {
+      html5QrcodeScanner = new Html5QrcodeScanner("reader", { 
+        fps: 10, 
+        qrbox: { width: 250, height: 250 },
+        rememberLastUsedCamera: true
+      });
+      html5QrcodeScanner.render(onScanSuccess);
+    }
+
+    window.onload = startCamera;
+  </script>
+</body>
+</html>
