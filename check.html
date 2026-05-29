@@ -16,7 +16,7 @@
 </head>
 <body>
 
-  <h2 class="text-center my-3 text-primary fw-bold">🚪 入場ゲート</h2>
+  <h2 class="text-center my-3 text-primary fw-bold">入場ゲート</h2>
 
   <div class="card shadow-sm p-3 mb-3 bg-white">
     <div class="alert alert-warning text-center fw-bold mb-2">① 先に入場人数を選択してください</div>
@@ -121,8 +121,8 @@
           }
 
           resultArea.innerHTML = `
-            <h2 class="text-success fw-bold mb-0">🟢 入場OK</h2>
-            <div class="fs-4 mt-2 fw-bold text-dark">${selectedCount} 名様、ご案内！</div>
+            <h2 class="text-success fw-bold mb-0">🟢 入場処理完了</h2>
+            <div class="fs-4 mt-2 fw-bold text-dark">${selectedCount} 名様です。</div>
           `;
           resultArea.style.borderColor = "#198754";
           resultArea.style.backgroundColor = "#d1e7dd";
@@ -130,7 +130,7 @@
         } else {
           // エラー：使い回しや無効なQR
           playSound('error');
-          resultArea.innerHTML = `<h4 class="text-danger fw-bold mb-0">❌ エラー</h4><div class="mt-2 fw-bold">${resData.message}</div>`;
+          resultArea.innerHTML = `<h4 class="text-danger fw-bold mb-0">❌ 入場エラー</h4><div class="mt-2 fw-bold">${resData.message}</div>`;
           resultArea.style.borderColor = "#dc3545";
           resultArea.style.backgroundColor = "#f8d7da";
         }
