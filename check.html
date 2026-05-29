@@ -147,15 +147,33 @@
       }
     }
 
-    // --- カメラの起動 ---
+    // --- カメラの起動（修正版） ---
+    let html5QrCode; // 変数名を変更
+
     function startCamera() {
-      html5QrcodeScanner = new Html5QrcodeScanner("reader", { 
-        fps: 10, 
-        qrbox: { width: 250, height: 250 },
-        rememberLastUsedCamera: true
+      // "Scanner" ではなく、純粋なカメラ機能のみを呼び出す
+      html5QrCode = new Html5Qrcode("reader");
+
+      // スマホの背面カメラ（アウトカメラ）を強制的に指定して起動
+      html5QrCode.start(
+        { facingMode: "environment" }, 
+        {
+          fps: 10,
+          qrbox: { width: 250, height: 250 }
+        },
+        onScanSuccess // 読み取り成功時の処理はそのまま
+      ).catch((err) => {
+        // カメラが許可されていない、または見つからない場合のエラー表示
+        document.getElementById("reader").innerHTML = `
+          <div class="alert alert-danger m-3 text-center fw-bold">
+            📷 カメラの起動に失敗しました。<br>
+            ブラウザのカメラ権限を「許可」にして再読み込みしてください。
+          </div>`;
+        console.error("カメラ起動エラー:", err);
       });
-      html5QrcodeScanner.render(onScanSuccess);
     }
+
+    window.onload = startCamera;
 
     window.onload = startCamera;
   </script>
